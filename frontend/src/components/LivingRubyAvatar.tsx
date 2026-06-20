@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, View, Text } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Animated, Easing, Image, StyleSheet, Text, View } from "react-native";
 
 export type RubyState = "online" | "offline" | "listening" | "thinking" | "speaking";
 
@@ -22,17 +21,17 @@ export default function LivingRubyAvatar({ state, size = 220, label }: Props) {
   const scale = useRef(new Animated.Value(1)).current;
   const glow = useRef(new Animated.Value(0.6)).current;
   const orbit = useRef(new Animated.Value(0)).current;
-  const lip = useRef(new Animated.Value(0)).current;
+  const speakPulse = useRef(new Animated.Value(0)).current;
 
   const color = COLORS[state];
 
   // breathing
   useEffect(() => {
-    const speed = state === "listening" ? 700 : state === "speaking" ? 350 : 1600;
+    const speed = state === "listening" ? 700 : state === "speaking" ? 380 : 1700;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(scale, { toValue: 1.05, duration: speed, useNativeDriver: true, easing: Easing.inOut(Easing.ease) }),
-        Animated.timing(scale, { toValue: 0.96, duration: speed, useNativeDriver: true, easing: Easing.inOut(Easing.ease) }),
+        Animated.timing(scale, { toValue: 1.04, duration: speed, useNativeDriver: true, easing: Easing.inOut(Easing.ease) }),
+        Animated.timing(scale, { toValue: 0.97, duration: speed, useNativeDriver: true, easing: Easing.inOut(Easing.ease) }),
       ]),
     );
     loop.start();
@@ -51,7 +50,7 @@ export default function LivingRubyAvatar({ state, size = 220, label }: Props) {
     return () => loop.stop();
   }, [glow]);
 
-  // orbit when thinking
+  // orbit dot when thinking
   useEffect(() => {
     if (state !== "thinking") {
       orbit.setValue(0);
@@ -64,33 +63,33 @@ export default function LivingRubyAvatar({ state, size = 220, label }: Props) {
     return () => loop.stop();
   }, [state, orbit]);
 
-  // lip-sync when speaking
+  // speaking lip-sync pulse (subtle scale on top of breath)
   useEffect(() => {
     if (state !== "speaking") {
-      lip.setValue(0);
+      speakPulse.setValue(0);
       return;
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(lip, { toValue: 1, duration: 180, useNativeDriver: true }),
-        Animated.timing(lip, { toValue: 0.2, duration: 180, useNativeDriver: true }),
-        Animated.timing(lip, { toValue: 0.8, duration: 220, useNativeDriver: true }),
-        Animated.timing(lip, { toValue: 0.1, duration: 200, useNativeDriver: true }),
+        Animated.timing(speakPulse, { toValue: 1, duration: 160, useNativeDriver: true }),
+        Animated.timing(speakPulse, { toValue: 0.15, duration: 200, useNativeDriver: true }),
+        Animated.timing(speakPulse, { toValue: 0.8, duration: 180, useNativeDriver: true }),
+        Animated.timing(speakPulse, { toValue: 0.1, duration: 220, useNativeDriver: true }),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [state, lip]);
+  }, [state, speakPulse]);
 
   const spin = orbit.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
-  const lipScaleY = lip.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.4] });
+  const speakingScale = speakPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.025] });
+  const speakingHalo = speakPulse.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.42] });
 
-  const innerSize = size * 0.6;
-  const ringSize = size * 0.92;
+  const ringSize = size * 0.96;
 
   return (
     <View style={[styles.container, { width: size, height: size }]} testID="living-ruby-avatar">
-      {/* Outer glow */}
+      {/* Outer state-tinted glow */}
       <Animated.View
         style={[
           styles.glow,
@@ -99,11 +98,28 @@ export default function LivingRubyAvatar({ state, size = 220, label }: Props) {
             height: size,
             borderRadius: size / 2,
             backgroundColor: color,
-            opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.08, 0.28] }),
+            opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.32] }),
           },
         ]}
       />
-      {/* Orbit ring (thinking) */}
+
+      {/* Speaking halo */}
+      {state === "speaking" && (
+        <Animated.View
+          style={[
+            styles.glow,
+            {
+              width: size * 1.05,
+              height: size * 1.05,
+              borderRadius: size,
+              backgroundColor: "#FF8FAB",
+              opacity: speakingHalo,
+            },
+          ]}
+        />
+      )}
+
+      {/* Rotating gold orbit dot (thinking) */}
       <Animated.View
         style={[
           styles.orbit,
@@ -111,18 +127,18 @@ export default function LivingRubyAvatar({ state, size = 220, label }: Props) {
             width: ringSize,
             height: ringSize,
             borderRadius: ringSize / 2,
-            borderColor: state === "thinking" ? COLORS.thinking : "transparent",
+            borderColor: state === "thinking" ? "rgba(255,215,0,0.35)" : "transparent",
             transform: [{ rotate: spin }],
           },
         ]}
       >
-        {state === "thinking" && <View style={[styles.orbitDot, { backgroundColor: COLORS.thinking }]} />}
+        {state === "thinking" && <View style={styles.orbitDot} />}
       </Animated.View>
 
-      {/* Ring */}
+      {/* State-color ring (subtle outline) */}
       <Animated.View
         style={[
-          styles.ring,
+          styles.stateRing,
           {
             width: ringSize,
             height: ringSize,
@@ -134,30 +150,23 @@ export default function LivingRubyAvatar({ state, size = 220, label }: Props) {
         ]}
       />
 
-      {/* Inner avatar core */}
+      {/* The actual Ruby image */}
       <Animated.View
         style={[
-          styles.core,
+          styles.imageWrap,
           {
-            width: innerSize,
-            height: innerSize,
-            borderRadius: innerSize / 2,
-            transform: [{ scale }],
+            width: size * 0.92,
+            height: size * 0.92,
+            borderRadius: (size * 0.92) / 2,
             shadowColor: color,
+            transform: [{ scale: Animated.multiply(scale, speakingScale) }],
           },
         ]}
       >
-        <MaterialCommunityIcons name="diamond-stone" size={innerSize * 0.42} color={color} />
-        {/* Lips */}
-        <Animated.View
-          style={[
-            styles.lips,
-            {
-              backgroundColor: state === "speaking" ? "#FF8FAB" : "rgba(255,143,171,0.5)",
-              transform: [{ scaleY: lipScaleY }],
-              width: innerSize * 0.34,
-            },
-          ]}
+        <Image
+          source={require("../../assets/images/ruby-avatar.png")}
+          style={styles.image}
+          resizeMode="cover"
         />
       </Animated.View>
 
@@ -169,17 +178,17 @@ export default function LivingRubyAvatar({ state, size = 220, label }: Props) {
 const styles = StyleSheet.create({
   container: { alignItems: "center", justifyContent: "center" },
   glow: { position: "absolute" },
-  ring: {
+  stateRing: {
     position: "absolute",
-    borderWidth: 2,
-    shadowOpacity: 0.8,
-    shadowRadius: 24,
+    borderWidth: 1.5,
+    shadowOpacity: 0.7,
+    shadowRadius: 28,
     shadowOffset: { width: 0, height: 0 },
-    elevation: 12,
+    elevation: 14,
   },
   orbit: {
     position: "absolute",
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: "center",
   },
   orbitDot: {
@@ -187,24 +196,18 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     marginTop: -5,
+    backgroundColor: "#FFD700",
     shadowColor: "#FFD700",
     shadowOpacity: 1,
-    shadowRadius: 10,
+    shadowRadius: 12,
   },
-  core: {
-    backgroundColor: "#121216",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    shadowOpacity: 0.6,
-    shadowRadius: 18,
+  imageWrap: {
+    overflow: "hidden",
+    backgroundColor: "#08080A",
+    shadowOpacity: 0.7,
+    shadowRadius: 24,
   },
-  lips: {
-    height: 5,
-    borderRadius: 4,
-    marginTop: 10,
-  },
+  image: { width: "100%", height: "100%" },
   label: {
     position: "absolute",
     bottom: -28,
