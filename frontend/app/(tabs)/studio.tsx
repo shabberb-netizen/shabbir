@@ -387,5 +387,3 @@ const styles = StyleSheet.create({
   modalBtnDanger: { backgroundColor: "#7A1F1F" },
   modalBtnText: { color: "#fff", fontWeight: "600" },
 });
-ntWeight: "600" },
-});

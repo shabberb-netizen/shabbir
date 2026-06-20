@@ -12,10 +12,10 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: "#0d0d10",
           borderTopColor: "rgba(255,255,255,0.08)",
-          height: Platform.OS === "ios" ? 84 : 68,
-          paddingTop: 8,
+          height: Platform.OS === "ios" ? 88 : 72,
+          paddingTop: 6,
         },
-        tabBarLabelStyle: { fontSize: 11, letterSpacing: 0.5 },
+        tabBarLabelStyle: { fontSize: 10, letterSpacing: 0.5 },
       }}
     >
       <Tabs.Screen
@@ -37,6 +37,20 @@ export default function TabsLayout() {
         options={{
           title: "Studio",
           tabBarIcon: ({ color, size }) => <Ionicons name="color-palette" color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="hub"
+        options={{
+          title: "Hub",
+          tabBarIcon: ({ color, size }) => <Ionicons name="git-network" color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="phone"
+        options={{
+          title: "Phone",
+          tabBarIcon: ({ color, size }) => <Ionicons name="call" color={color} size={size} />,
         }}
       />
       <Tabs.Screen

@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ChatMessage, RubyAPI } from "@/src/api/client";
 import LivingRubyAvatar, { RubyState } from "@/src/components/LivingRubyAvatar";
 import { useUser } from "@/src/contexts/UserContext";
+import { createVoiceInput, isVoiceInputSupported, VoiceInputHandle } from "@/src/lib/voiceInput";
 
 export default function ChatScreen() {
   const { user, onlineMode } = useUser();
@@ -26,7 +27,10 @@ export default function ChatScreen() {
   const [state, setState] = useState<RubyState>("online");
   const [error, setError] = useState<string | null>(null);
   const [ttsOn, setTtsOn] = useState(true);
+  const [listening, setListening] = useState(false);
+  const voiceRef = useRef<VoiceInputHandle | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const voiceSupported = isVoiceInputSupported();
 
   useEffect(() => {
     if (!user) return;
@@ -86,6 +90,76 @@ export default function ChatScreen() {
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
     }
   }, [user, input, busy, ttsOn, onlineMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sendText = async (text: string) => {
+    if (!user || !text.trim() || busy) return;
+    if (!onlineMode) {
+      setError("Ruby is offline. Turn on internet permission in Settings to chat.");
+      return;
+    }
+    setInput("");
+    setError(null);
+    const userMsg: ChatMessage = {
+      id: `local-${Date.now()}`,
+      user_id: user.id,
+      role: "user",
+      text,
+      created_at: new Date().toISOString(),
+    };
+    setMessages((m) => [...m, userMsg]);
+    setBusy(true);
+    setState("thinking");
+    try {
+      const reply = await RubyAPI.chatSend(user.id, text);
+      setMessages((m) => [...m, reply]);
+      speak(reply.text);
+    } catch (e: any) {
+      setError(e?.message ?? "Ruby couldn't reply.");
+      setState(onlineMode ? "online" : "offline");
+    } finally {
+      setBusy(false);
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    }
+  };
+
+  const toggleVoice = () => {
+    if (!voiceSupported) {
+      setError("Voice input needs the Android APK build. You can type to Ruby right now.");
+      return;
+    }
+    if (voiceRef.current?.isListening()) {
+      voiceRef.current.stop();
+      return;
+    }
+    Speech.stop();
+    const handle = createVoiceInput({
+      lang: "en-US",
+      onStart: () => {
+        setListening(true);
+        setState("listening");
+        setError(null);
+      },
+      onEnd: () => {
+        setListening(false);
+        setState(onlineMode ? "online" : "offline");
+      },
+      onError: (msg) => {
+        setListening(false);
+        setError(msg === "not-allowed"
+          ? "Microphone permission denied. Allow it in your browser/device."
+          : `Voice: ${msg}`);
+        setState(onlineMode ? "online" : "offline");
+      },
+      onResult: (text, final) => {
+        setInput(text);
+        if (final && text.trim()) {
+          setTimeout(() => sendText(text.trim()), 50);
+        }
+      },
+    });
+    voiceRef.current = handle;
+    handle.start();
+  };
 
   const renderItem = ({ item }: { item: ChatMessage }) => {
     const isUser = item.role === "user";
@@ -148,10 +222,25 @@ export default function ChatScreen() {
         )}
 
         <View style={styles.inputRow}>
+          <Pressable
+            onPress={toggleVoice}
+            style={({ pressed }) => [
+              styles.micBtn,
+              listening && styles.micBtnActive,
+              pressed && { opacity: 0.85 },
+            ]}
+            testID="chat-mic-button"
+          >
+            <Ionicons
+              name={listening ? "mic" : voiceSupported ? "mic-outline" : "mic-off-outline"}
+              size={20}
+              color={listening ? "#000" : voiceSupported ? "#00E676" : "rgba(255,255,255,0.4)"}
+            />
+          </Pressable>
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="Tell Ruby anything…"
+            placeholder={listening ? "Listening…" : "Tell Ruby anything…"}
             placeholderTextColor="rgba(255,255,255,0.35)"
             style={styles.input}
             multiline
@@ -244,5 +333,19 @@ const styles = StyleSheet.create({
     backgroundColor: "#00E676",
     alignItems: "center",
     justifyContent: "center",
+  },
+  micBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(0,230,118,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(0,230,118,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  micBtnActive: {
+    backgroundColor: "#FF3B30",
+    borderColor: "#FF3B30",
   },
 });
