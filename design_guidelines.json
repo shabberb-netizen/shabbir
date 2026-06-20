@@ -1,0 +1,80 @@
+{
+  "theme": "Archetype 5: Luxury",
+  "base_theme": "dark",
+  "emotional_tone": "Romantic, safe, immersive, premium, mysterious yet inviting.",
+  "colors": {
+    "background": "#08080A",
+    "surface": "#121216",
+    "surface_glass": "rgba(255, 255, 255, 0.05)",
+    "border": "rgba(255, 255, 255, 0.1)",
+    "text_primary": "#FFFFFF",
+    "text_secondary": "rgba(255, 255, 255, 0.6)",
+    "ruby_online": "#00E676",
+    "ruby_offline": "#42A5F5",
+    "ruby_thinking": "#FFD700",
+    "ruby_listening": "#FF3B30",
+    "accent": "#00E676"
+  },
+  "typography": {
+    "heading_font": "Playfair Display",
+    "body_font": "Manrope",
+    "scales": {
+      "h1": "font-size: 36px; line-height: 44px; font-weight: 700; letter-spacing: -0.5px;",
+      "h2": "font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.5px;",
+      "h3": "font-size: 20px; line-height: 28px; font-weight: 600;",
+      "body": "font-size: 16px; line-height: 24px; font-weight: 400;",
+      "caption": "font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;"
+    },
+    "notes": "Headings must use Playfair Display (or equivalent serif) for a romantic, editorial feel. Body uses Manrope (or system geometric sans) for crisp legibility."
+  },
+  "layout_spacing": {
+    "screen_padding": 24,
+    "component_gap": 16,
+    "border_radius": {
+      "card": 24,
+      "button": 9999,
+      "avatar": 9999
+    },
+    "notes": "Use generous padding. Cards and modules must have a 1px soft border (rgba(255,255,255,0.1)) to separate them from the deep background."
+  },
+  "motion_interactions": {
+    "ruby_avatar": "Continuous breathing scale animation (0.95 to 1.05). Outer ring rotates when thinking. Shadow opacity pulses based on online/offline state. Use React Native Reanimated or standard Animated API.",
+    "particles": "Subtle background translations of star/dust particles for immersion.",
+    "buttons": "Opacity feedback on press (activeOpacity={0.7})."
+  },
+  "components": {
+    "avatar_living": "The core of the app. A central circular View with dynamic shadow/glow styles matching state (online=emerald, offline=blue). Includes an inner lip-sync placeholder icon or diamond vector.",
+    "chat_bubble": "Glassmorphic or solid surface. User bubble: #121216 with white border. Ruby bubble: subtle gradient with emerald/blue glow. Border radius should be asymmetric (e.g., smaller radius on the tail side).",
+    "bottom_sheet": "Used for Settings, Internet Toggle, and Persona Switcher. Must have a drag handle and blurred background if supported.",
+    "pin_input": "Large, spaced out circular dots. Elegant typography for numbers.",
+    "mic_button": "Central floating action button across all screens, glowing emerald green when active."
+  },
+  "image_urls": [
+    {
+      "category": "background_particles",
+      "url": "https://images.pexels.com/photos/9665181/pexels-photo-9665181.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Abstract cosmic dust particles for immersive chat background"
+    },
+    {
+      "category": "ruby_avatar_placeholder",
+      "url": "https://images.unsplash.com/photo-1668619322652-ccea8fa84b8d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwzfHxkaWFtb25kJTIwcmluZyUyMGdsb3dpbmclMjBhYnN0cmFjdHxlbnwwfHx8fDE3ODE5ODQ1MzB8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Diamond ring abstraction to use as the central Ruby visual if needed"
+    },
+    {
+      "category": "image_studio_sample_1",
+      "url": "https://images.pexels.com/photos/8333634/pexels-photo-8333634.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Romantic couple night portrait for gallery placeholder"
+    }
+  ],
+  "testing": {
+    "rules": "All interactive and key informational elements MUST include a testID attribute (React Native's equivalent of data-testid). Format: kebab-case, role-based. e.g., testID='mic-button', testID='chat-input', testID='login-pin-input'."
+  },
+  "instructions_to_main_agent": [
+    "CRITICAL: This is an Expo React Native mobile app. Use native primitives (View, Text, StyleSheet, Pressable). DO NOT USE web HTML tags like <div> or <span>.",
+    "Implement the 'Living Ruby Avatar' as a custom component with pulsing shadows (elevation/shadowColor) and animated rotation for the 'thinking' state using React Native Animated.",
+    "Ensure 'testID' property is applied on all interactive components as per testing rules.",
+    "For icons, use @expo/vector-icons (e.g., Ionicons, MaterialCommunityIcons).",
+    "Keep backgrounds deeply dark (#08080A). Let the glows (emerald green, gold, soft blue) provide contrast and emotional weight.",
+    "Use native navigation patterns (e.g., Expo Router or React Navigation) focusing on Home, Chat, Image Studio, and Settings screens."
+  ]
+}
