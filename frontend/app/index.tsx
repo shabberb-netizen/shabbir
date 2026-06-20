@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 
+import RubyParticles from "@/src/components/RubyParticles";
 import { useUser } from "@/src/contexts/UserContext";
 
 export default function Splash() {
@@ -19,6 +20,7 @@ export default function Splash() {
 
   return (
     <View style={styles.container} testID="splash-screen">
+      <RubyParticles count={34} tone="emerald" />
       <Image
         source={require("../assets/images/ruby-logo.png")}
         style={styles.logo}

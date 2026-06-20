@@ -3,13 +3,12 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { RubyAPI } from "@/src/api/client";
 import LivingRubyAvatar from "@/src/components/LivingRubyAvatar";
 import PinPad from "@/src/components/PinPad";
 import { useUser } from "@/src/contexts/UserContext";
 
 export default function Lock() {
-  const { user, signOut } = useUser();
+  const { user, onlineMode, verifyPin, signOut } = useUser();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,11 +22,12 @@ export default function Lock() {
     setBusy(true);
     setError(null);
     try {
-      await RubyAPI.login(user.id, value);
-      router.replace("/(tabs)");
-    } catch (e: any) {
-      setError("Wrong PIN, try again.");
-      setPin("");
+      const ok = await verifyPin(value);
+      if (ok) router.replace("/(tabs)");
+      else {
+        setError("Wrong PIN, try again.");
+        setPin("");
+      }
     } finally {
       setBusy(false);
     }
@@ -35,17 +35,13 @@ export default function Lock() {
 
   const onChange = (v: string) => {
     setPin(v);
-    if (v.length >= 4 && v.length <= 6 && !busy) {
-      // auto-attempt at 4 digits, but allow longer
-      // we'll only auto-submit when user types a full 4
-      if (v.length === 4) tryUnlock(v);
-    }
+    if (v.length === 4 && !busy) tryUnlock(v);
   };
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]} testID="lock-screen">
       <View style={styles.top}>
-        <LivingRubyAvatar state={user?.online_mode ? "online" : "offline"} size={140} />
+        <LivingRubyAvatar state={onlineMode ? "online" : "offline"} size={140} />
         <Text style={styles.hello}>Hi {user?.name ?? "Friend"}</Text>
         <Text style={styles.sub}>Enter PIN to wake Ruby</Text>
       </View>

@@ -19,7 +19,7 @@ import LivingRubyAvatar, { RubyState } from "@/src/components/LivingRubyAvatar";
 import { useUser } from "@/src/contexts/UserContext";
 
 export default function ChatScreen() {
-  const { user } = useUser();
+  const { user, onlineMode } = useUser();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,9 +30,11 @@ export default function ChatScreen() {
 
   useEffect(() => {
     if (!user) return;
-    setState(user.online_mode ? "online" : "offline");
-    RubyAPI.chatHistory(user.id).then(setMessages).catch(() => {});
-  }, [user]);
+    setState(onlineMode ? "online" : "offline");
+    if (onlineMode) {
+      RubyAPI.chatHistory(user.id).then(setMessages).catch(() => {});
+    }
+  }, [user, onlineMode]);
 
   useEffect(() => {
     return () => {
@@ -47,16 +49,16 @@ export default function ChatScreen() {
     Speech.speak(text, {
       pitch: 1.15,
       rate: 0.96,
-      onDone: () => setState(user?.online_mode ? "online" : "offline"),
-      onStopped: () => setState(user?.online_mode ? "online" : "offline"),
-      onError: () => setState(user?.online_mode ? "online" : "offline"),
+      onDone: () => setState(onlineMode ? "online" : "offline"),
+      onStopped: () => setState(onlineMode ? "online" : "offline"),
+      onError: () => setState(onlineMode ? "online" : "offline"),
     });
   };
 
   const send = useCallback(async () => {
     if (!user || !input.trim() || busy) return;
-    if (!user.online_mode) {
-      setError("Ruby is offline. Turn on internet mode in Settings.");
+    if (!onlineMode) {
+      setError("Ruby is offline. Turn on internet permission in Settings to chat.");
       return;
     }
     const text = input.trim();
@@ -78,12 +80,12 @@ export default function ChatScreen() {
       speak(reply.text);
     } catch (e: any) {
       setError(e?.message ?? "Ruby couldn't reply.");
-      setState(user.online_mode ? "online" : "offline");
+      setState(onlineMode ? "online" : "offline");
     } finally {
       setBusy(false);
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
     }
-  }, [user, input, busy, ttsOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user, input, busy, ttsOn, onlineMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const renderItem = ({ item }: { item: ChatMessage }) => {
     const isUser = item.role === "user";

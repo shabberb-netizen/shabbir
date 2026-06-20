@@ -76,8 +76,8 @@ export default function StudioScreen() {
 
   const generate = async () => {
     if (!user || !prompt.trim() || busy) return;
-    if (!user.online_mode) {
-      setError("Ruby is offline. Turn on internet mode to create images.");
+    if (!onlineMode) {
+      setError("Ruby is offline. Turn on internet permission in Settings to create images.");
       return;
     }
     if (mode === "edit" && !refImage) {
@@ -103,7 +103,7 @@ export default function StudioScreen() {
 
   const deleteItem = async (id: string) => {
     try {
-      await RubyAPI.galleryDelete(id);
+      if (onlineMode) await RubyAPI.galleryDelete(id);
       setItems((p) => p.filter((i) => i.id !== id));
       setViewing(null);
     } catch {
@@ -386,4 +386,6 @@ const styles = StyleSheet.create({
   },
   modalBtnDanger: { backgroundColor: "#7A1F1F" },
   modalBtnText: { color: "#fff", fontWeight: "600" },
+});
+ntWeight: "600" },
 });

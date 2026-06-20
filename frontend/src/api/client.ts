@@ -1,7 +1,36 @@
-// AI Ruby backend client
+// AI Ruby backend client with an offline gate.
+// When the user has toggled Ruby into offline mode, every fetch is short-circuited
+// before it leaves the device, except the explicit `updateUser` call used to
+// flip the toggle back ON.
+
+import { storage } from "@/src/utils/storage";
+
 const BASE = process.env.EXPO_PUBLIC_BACKEND_URL || "";
+const ONLINE_KEY = "ruby.online_mode";
 
 const api = (path: string) => `${BASE}/api${path}`;
+
+export class OfflineError extends Error {
+  constructor() {
+    super("Ruby is offline. Turn on internet mode in Settings to reach the cloud.");
+    this.name = "OfflineError";
+  }
+}
+
+let cachedOnline: boolean | null = null;
+
+export async function isOnline(): Promise<boolean> {
+  if (cachedOnline !== null) return cachedOnline;
+  // default OFF — privacy-first: until the user grants permission, no network.
+  const v = await storage.getItem<boolean>(ONLINE_KEY, false);
+  cachedOnline = v ?? false;
+  return cachedOnline;
+}
+
+export async function setOnlineMode(value: boolean): Promise<void> {
+  cachedOnline = value;
+  await storage.setItem(ONLINE_KEY, value);
+}
 
 export interface User {
   id: string;
@@ -28,7 +57,15 @@ export interface GalleryItem {
   created_at: string;
 }
 
-async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+interface ReqOpts {
+  allowOffline?: boolean;
+}
+
+async function req<T>(method: string, path: string, body?: unknown, opts: ReqOpts = {}): Promise<T> {
+  if (!opts.allowOffline) {
+    const ok = await isOnline();
+    if (!ok) throw new OfflineError();
+  }
   const res = await fetch(api(path), {
     method,
     headers: { "Content-Type": "application/json" },
@@ -42,13 +79,16 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
 }
 
 export const RubyAPI = {
+  // Account: createUser is the only call that runs during onboarding —
+  // onboarding explicitly grants internet permission before this call.
   createUser: (name: string, persona: string, pin: string) =>
-    req<User>("POST", "/users", { name, persona, pin }),
+    req<User>("POST", "/users", { name, persona, pin }, { allowOffline: true }),
   getUser: (id: string) => req<User>("GET", `/users/${id}`),
   updateUser: (
     id: string,
     patch: { name?: string; persona?: string; online_mode?: boolean; pin?: string },
-  ) => req<User>("PATCH", `/users/${id}`, patch),
+    opts: ReqOpts = {},
+  ) => req<User>("PATCH", `/users/${id}`, patch, opts),
   login: (user_id: string, pin: string) =>
     req<{ ok: boolean; user: User }>("POST", "/auth/login", { user_id, pin }),
 

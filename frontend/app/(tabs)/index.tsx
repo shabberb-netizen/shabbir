@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import LivingRubyAvatar from "@/src/components/LivingRubyAvatar";
+import RubyParticles from "@/src/components/RubyParticles";
 import { useUser } from "@/src/contexts/UserContext";
 
 const QUICK_ACTIONS: { key: string; label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap; route: string }[] = [
@@ -15,7 +16,7 @@ const QUICK_ACTIONS: { key: string; label: string; icon: keyof typeof MaterialCo
 ];
 
 export default function Home() {
-  const { user } = useUser();
+  const { user, onlineMode } = useUser();
   const router = useRouter();
 
   const greeting = useMemo(() => {
@@ -27,7 +28,7 @@ export default function Home() {
     return "Goodnight,";
   }, []);
 
-  const state = user?.online_mode ? "online" : "offline";
+  const state = onlineMode ? "online" : "offline";
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]} testID="home-screen">
@@ -46,6 +47,7 @@ export default function Home() {
         </View>
 
         <View style={styles.avatarWrap}>
+          <RubyParticles count={26} tone={state === "offline" ? "blue" : "emerald"} style={styles.particles} />
           <LivingRubyAvatar state={state} size={260} label={user?.persona ? `Persona · ${user.persona}` : undefined} />
         </View>
 
@@ -97,7 +99,8 @@ const styles = StyleSheet.create({
   },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontSize: 11, letterSpacing: 1, fontWeight: "700", textTransform: "uppercase" },
-  avatarWrap: { alignItems: "center", marginTop: 32, marginBottom: 24 },
+  avatarWrap: { alignItems: "center", marginTop: 32, marginBottom: 24, height: 320, justifyContent: "center" },
+  particles: { top: -10, bottom: -10, left: -20, right: -20 },
   tagline: { color: "rgba(255,255,255,0.7)", fontSize: 16, textAlign: "center", marginBottom: 32, paddingHorizontal: 16, lineHeight: 22 },
   mic: {
     backgroundColor: "#00E676",

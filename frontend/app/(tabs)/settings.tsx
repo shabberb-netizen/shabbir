@@ -38,9 +38,13 @@ export default function Settings() {
   const setPersona = async (key: string) => {
     setBusy("persona");
     try {
-      await RubyAPI.updateUser(user.id, { persona: key });
-      await refresh();
+      if (onlineMode) {
+        await RubyAPI.updateUser(user.id, { persona: key });
+        await refresh();
+      }
       setMessage("Ruby's persona updated.");
+    } catch (e: any) {
+      setMessage(e?.message ?? "Couldn't update persona.");
     } finally {
       setBusy(null);
     }
@@ -49,9 +53,8 @@ export default function Settings() {
   const toggleOnline = async (value: boolean) => {
     setBusy("online");
     try {
-      await RubyAPI.updateUser(user.id, { online_mode: value });
-      await refresh();
-      setMessage(value ? "Internet mode on. Ruby is online." : "Internet mode off. Ruby is offline.");
+      await setOnlineMode(value);
+      setMessage(value ? "Internet permission granted. Ruby is online." : "Internet permission revoked. Ruby is fully offline.");
     } finally {
       setBusy(null);
     }
@@ -60,8 +63,10 @@ export default function Settings() {
   const wipeChats = async () => {
     setBusy("wipe");
     try {
-      await RubyAPI.chatWipe(user.id);
+      if (onlineMode) await RubyAPI.chatWipe(user.id);
       setMessage("Chat history wiped.");
+    } catch (e: any) {
+      setMessage(e?.message ?? "Couldn't wipe.");
     } finally {
       setBusy(null);
     }
@@ -70,8 +75,12 @@ export default function Settings() {
   const panicWipe = async () => {
     setBusy("panic");
     try {
-      const res = await RubyAPI.panicWipe(user.id);
-      setMessage(`Wiped ${res.messages_deleted} messages and ${res.images_deleted} images.`);
+      if (onlineMode) {
+        const res = await RubyAPI.panicWipe(user.id);
+        setMessage(`Wiped ${res.messages_deleted} messages and ${res.images_deleted} images.`);
+      } else {
+        setMessage("Offline — cloud copies will be wiped next time you go online.");
+      }
     } finally {
       setBusy(null);
     }
@@ -84,7 +93,9 @@ export default function Settings() {
   const fullReset = async () => {
     setBusy("reset");
     try {
-      await RubyAPI.panicWipe(user.id);
+      if (onlineMode) {
+        try { await RubyAPI.panicWipe(user.id); } catch { /* ignore */ }
+      }
       await signOut();
       router.replace("/onboarding");
     } finally {
@@ -124,18 +135,18 @@ export default function Settings() {
         <View style={styles.card}>
           <View style={styles.row}>
             <Ionicons
-              name={user.online_mode ? "wifi" : "wifi-outline"}
+              name={onlineMode ? "wifi" : "wifi-outline"}
               size={22}
-              color={user.online_mode ? "#00E676" : "#42A5F5"}
+              color={onlineMode ? "#00E676" : "#42A5F5"}
             />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Online mode</Text>
+              <Text style={styles.rowLabel}>Internet permission</Text>
               <Text style={styles.rowSub}>
-                {user.online_mode ? "Ruby will reach the cloud" : "Local only · chat & cloud calls paused"}
+                {onlineMode ? "Ruby can reach the cloud" : "Off — no network calls at all"}
               </Text>
             </View>
             <Switch
-              value={user.online_mode}
+              value={onlineMode}
               onValueChange={toggleOnline}
               trackColor={{ false: "#333", true: "#00E676" }}
               thumbColor="#fff"

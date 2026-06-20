@@ -14,12 +14,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { RubyAPI } from "@/src/api/client";
+import { RubyAPI, setOnlineMode as persistOnline } from "@/src/api/client";
 import LivingRubyAvatar from "@/src/components/LivingRubyAvatar";
 import PinPad from "@/src/components/PinPad";
 import { useUser } from "@/src/contexts/UserContext";
 
-type Step = "name" | "persona" | "pin";
+type Step = "name" | "persona" | "internet" | "pin";
 
 const PERSONAS: { key: string; label: string; desc: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
   { key: "romantic", label: "Romantic", desc: "Warm, affectionate, tender", icon: "heart" },
@@ -32,6 +32,7 @@ export default function Onboarding() {
   const [step, setStep] = useState<Step>("name");
   const [name, setName] = useState("");
   const [persona, setPersona] = useState("romantic");
+  const [internetGranted, setInternetGranted] = useState<boolean | null>(null);
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -39,7 +40,7 @@ export default function Onboarding() {
   const [error, setError] = useState<string | null>(null);
 
   const router = useRouter();
-  const { setUser } = useUser();
+  const { setUser, setPinLocal, setOnlineMode } = useUser();
 
   const next = () => {
     setError(null);
@@ -50,8 +51,19 @@ export default function Onboarding() {
       }
       setStep("persona");
     } else if (step === "persona") {
+      setStep("internet");
+    } else if (step === "internet") {
+      if (internetGranted === null) {
+        setError("Please choose Allow or Stay offline.");
+        return;
+      }
       setStep("pin");
     }
+  };
+
+  const chooseInternet = async (granted: boolean) => {
+    setInternetGranted(granted);
+    await persistOnline(granted);
   };
 
   const submit = async () => {
@@ -72,11 +84,29 @@ export default function Onboarding() {
     setBusy(true);
     setError(null);
     try {
-      const user = await RubyAPI.createUser(name.trim(), persona, pin);
-      await setUser(user);
+      // Save PIN locally first — lock screen verifies offline.
+      await setPinLocal(pin);
+
+      if (internetGranted) {
+        // Online flow: create cloud account.
+        const user = await RubyAPI.createUser(name.trim(), persona, pin);
+        await setUser(user);
+        await setOnlineMode(true);
+      } else {
+        // Offline-only flow: store a fully local user; cloud sync skipped.
+        const localUser = {
+          id: `local-${Date.now()}`,
+          name: name.trim() || "Friend",
+          persona,
+          online_mode: false,
+          created_at: new Date().toISOString(),
+        };
+        await setUser(localUser);
+        await setOnlineMode(false);
+      }
       router.replace("/(tabs)");
     } catch (e: any) {
-      setError(e?.message ?? "Couldn't create account.");
+      setError(e?.message ?? "Couldn't set up Ruby.");
     } finally {
       setBusy(false);
     }
@@ -90,12 +120,12 @@ export default function Onboarding() {
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <LivingRubyAvatar state="online" size={150} />
+            <LivingRubyAvatar state={internetGranted === false ? "offline" : "online"} size={150} />
           </View>
 
           {step === "name" && (
             <View style={styles.card} testID="onboarding-step-name">
-              <Text style={styles.eyebrow}>Step 1 of 3</Text>
+              <Text style={styles.eyebrow}>Step 1 of 4</Text>
               <Text style={styles.title}>What should Ruby call you?</Text>
               <TextInput
                 value={name}
@@ -114,7 +144,7 @@ export default function Onboarding() {
 
           {step === "persona" && (
             <View style={styles.card} testID="onboarding-step-persona">
-              <Text style={styles.eyebrow}>Step 2 of 3</Text>
+              <Text style={styles.eyebrow}>Step 2 of 4</Text>
               <Text style={styles.title}>Choose Ruby&apos;s personality</Text>
               <View style={{ gap: 12, marginTop: 16 }}>
                 {PERSONAS.map((p) => {
@@ -143,9 +173,52 @@ export default function Onboarding() {
             </View>
           )}
 
+          {step === "internet" && (
+            <View style={styles.card} testID="onboarding-step-internet">
+              <Text style={styles.eyebrow}>Step 3 of 4</Text>
+              <Text style={styles.title}>Internet permission</Text>
+              <Text style={styles.helper}>
+                Ruby never touches the internet without your permission. Allow her to go online for chat
+                and image creation, or stay fully offline — you can flip this anytime in Settings.
+              </Text>
+
+              <View style={{ gap: 12, marginTop: 18 }}>
+                <Pressable
+                  onPress={() => chooseInternet(true)}
+                  style={[styles.choice, internetGranted === true && styles.choiceSelectedOn]}
+                  testID="onboarding-internet-allow"
+                >
+                  <Ionicons name="wifi" size={22} color={internetGranted === true ? "#00E676" : "rgba(255,255,255,0.7)"} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.choiceLabel, internetGranted === true && { color: "#00E676" }]}>
+                      Allow internet
+                    </Text>
+                    <Text style={styles.choiceDesc}>Ruby can chat, create images, and sync.</Text>
+                  </View>
+                  {internetGranted === true && <Ionicons name="checkmark-circle" size={22} color="#00E676" />}
+                </Pressable>
+
+                <Pressable
+                  onPress={() => chooseInternet(false)}
+                  style={[styles.choice, internetGranted === false && styles.choiceSelectedOff]}
+                  testID="onboarding-internet-deny"
+                >
+                  <Ionicons name="wifi-outline" size={22} color={internetGranted === false ? "#42A5F5" : "rgba(255,255,255,0.7)"} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.choiceLabel, internetGranted === false && { color: "#42A5F5" }]}>
+                      Stay offline
+                    </Text>
+                    <Text style={styles.choiceDesc}>Local only — chat & image creation paused.</Text>
+                  </View>
+                  {internetGranted === false && <Ionicons name="checkmark-circle" size={22} color="#42A5F5" />}
+                </Pressable>
+              </View>
+            </View>
+          )}
+
           {step === "pin" && (
             <View style={styles.card} testID="onboarding-step-pin">
-              <Text style={styles.eyebrow}>Step 3 of 3</Text>
+              <Text style={styles.eyebrow}>Step 4 of 4</Text>
               <Text style={styles.title}>{confirming ? "Confirm your PIN" : "Set an app lock PIN"}</Text>
               <Text style={styles.helper}>4–6 digits keeps Ruby private.</Text>
               <View style={{ marginTop: 24 }}>
@@ -196,7 +269,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   title: { color: "#fff", fontSize: 26, fontWeight: "600", textAlign: "center" },
-  helper: { color: "rgba(255,255,255,0.5)", textAlign: "center", marginTop: 8 },
+  helper: { color: "rgba(255,255,255,0.55)", textAlign: "center", marginTop: 10, lineHeight: 20, paddingHorizontal: 4 },
   input: {
     backgroundColor: "rgba(255,255,255,0.06)",
     borderColor: "rgba(255,255,255,0.1)",
@@ -222,6 +295,20 @@ const styles = StyleSheet.create({
   personaRowSelected: { borderColor: "#00E676", backgroundColor: "rgba(0,230,118,0.08)" },
   personaLabel: { color: "#fff", fontSize: 16, fontWeight: "600" },
   personaDesc: { color: "rgba(255,255,255,0.55)", fontSize: 13, marginTop: 2 },
+  choice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 18,
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+  },
+  choiceSelectedOn: { borderColor: "#00E676", backgroundColor: "rgba(0,230,118,0.08)" },
+  choiceSelectedOff: { borderColor: "#42A5F5", backgroundColor: "rgba(66,165,245,0.08)" },
+  choiceLabel: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  choiceDesc: { color: "rgba(255,255,255,0.55)", fontSize: 13, marginTop: 2 },
   cta: {
     backgroundColor: "#00E676",
     paddingVertical: 16,
